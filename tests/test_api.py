@@ -5,6 +5,7 @@
 from fastapi.testclient import TestClient
 
 from server.app import app
+from vision.camera_stream import VideoCameraStream
 
 client = TestClient(app)
 
@@ -26,14 +27,16 @@ def test_api_quarries():
     assert data[0]["id"] == "lab_model_1"
 
 
-def test_cameras_endpoint():
+def test_cameras_endpoint(monkeypatch):
     """Проверка эндпоинта получения доступных камер."""
+    cameras = [{"id": 0, "name": "Test camera"}]
+    monkeypatch.setattr(VideoCameraStream, "detect_available_cameras", staticmethod(lambda max_tested: cameras))
     response = client.get("/api/cameras")
     assert response.status_code == 200
     data = response.json()
     assert "current_source" in data
     assert "is_demo_mode" in data
-    assert "usb_cameras" in data
+    assert data["usb_cameras"] == cameras
 
 
 def test_select_camera_endpoint():

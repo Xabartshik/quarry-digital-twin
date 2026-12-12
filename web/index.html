@@ -7,89 +7,102 @@
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
-    <header class="header">
-        <div class="logo-area">
-            <h2>Цифровой Двойник Карьера</h2>
-            <span class="badge">ВКР: Машинное зрение и ИИ</span>
-        </div>
-        <div class="header-controls">
-            <div class="control-group">
-                <label for="quarry-select">Карьер:</label>
-                <select id="quarry-select">
-                    <option value="lab_model_1">Лабораторный макет №1 (Горный факультет)</option>
-                </select>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span>Цифровой двойник карьера</span>
             </div>
-            <div class="control-group">
-                <label for="camera-select">Камера / Источник:</label>
-                <select id="camera-select">
-                    <option value="demo">Виртуальный симулятор (DEMO)</option>
-                </select>
-                <button id="btn-custom-camera" title="Указать RTSP / URL камеры" style="background:#334155;color:#fff;border:none;padding:5px 8px;border-radius:4px;cursor:pointer;">URL</button>
-            </div>
-            <div class="status-indicator">
-                <span class="status-dot disconnected" id="ws-status-dot"></span>
-                <span id="ws-status-text">Подключение...</span>
+            <div class="status-indicator" role="status">
+                <span class="status-dot" id="ws-status-dot"></span>
+                <span id="ws-status-text">Подключение…</span>
             </div>
         </div>
     </header>
 
-    <main class="dashboard">
-        <!-- Левая панель: Видеопоток с камеры наблюдения -->
-        <section class="panel video-panel">
-            <div class="panel-header">
-                <h3>Физический уровень: Камера наблюдения</h3>
-                <span class="panel-tag">OpenCV + CV Detection</span>
+    <main class="workspace">
+        <div class="page-heading">
+            <h1>Мониторинг техники</h1>
+            <div class="fleet-summary">
+                <span class="fleet-number" id="active-vehicles-count">—</span>
+                <span>В поле зрения</span>
             </div>
-            <div class="video-container">
-                <img id="video-stream" src="/video_feed" alt="Видеопоток с камеры">
-            </div>
-            <div class="panel-footer">
-                <span>Разрешение: 1280x720</span>
-                <span>Режим: Оптический трекинг / DEMO</span>
-            </div>
-        </section>
+        </div>
 
-        <!-- Правая панель: Координатное пространство цифрового двойника -->
-        <section class="panel twin-panel">
+        <div class="source-bar">
+            <div class="control-group">
+                <label for="quarry-select">Объект наблюдения</label>
+                <select id="quarry-select">
+                    <option value="lab_model_1">Лабораторный макет №1</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label for="camera-select">Источник видео</label>
+                <div class="camera-controls">
+                    <select id="camera-select">
+                        <option value="" selected disabled>Загрузка источников…</option>
+                    </select>
+                    <button id="btn-custom-camera" type="button" title="Указать адрес или индекс камеры">Подключить по URL</button>
+                </div>
+            </div>
+        </div>
+        <p id="camera-feedback" class="camera-feedback" role="status" hidden></p>
+
+        <div class="dashboard">
+            <section class="panel video-panel" aria-labelledby="video-title">
+                <div class="panel-header">
+                    <h2 id="video-title">Камера наблюдения</h2>
+                    <span class="panel-meta">Видеопоток</span>
+                </div>
+                <div class="viewport video-container">
+                    <img id="video-stream" src="/video_feed" alt="Видеопоток с разметкой обнаруженной техники">
+                </div>
+                <div class="panel-footer">
+                    <span class="legend-line"><i></i>Рамка распознавания ArUco</span>
+                </div>
+            </section>
+
+            <section class="panel twin-panel" aria-labelledby="map-title">
+                <div class="panel-header">
+                    <h2 id="map-title">Карта карьера</h2>
+                    <span class="panel-meta">Вид сверху</span>
+                </div>
+                <div class="viewport map-container">
+                    <canvas id="quarry-canvas" width="900" height="570" role="img" aria-label="Координатная карта макета с положениями и траекториями техники"></canvas>
+                </div>
+                <div class="panel-footer">
+                    <span id="quarry-dims">3000 × 2000 мм</span>
+                    <span class="legend-line legend-history"><i></i>Последняя позиция</span>
+                </div>
+            </section>
+        </div>
+
+        <section class="panel table-section" aria-labelledby="telemetry-title">
             <div class="panel-header">
-                <h3>Цифровой двойник: Пространство карьера (X, Y, Z)</h3>
-                <span class="panel-tag">Real-time Telemetry</span>
+                <h2 id="telemetry-title">Телеметрия техники</h2>
             </div>
-            <div class="quarry-canvas-container">
-                <canvas id="quarry-canvas" width="800" height="550"></canvas>
-            </div>
-            <div class="panel-footer">
-                <span id="quarry-dims">Размеры: 3000 x 2000 x 500 мм</span>
-                <span id="active-vehicles-count">Техники на макете: 0</span>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Таблица телеметрии">
+                <table class="telemetry-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Борт</th>
+                            <th scope="col">Тип техники</th>
+                            <th scope="col">X, мм</th>
+                            <th scope="col">Y, мм</th>
+                            <th scope="col">Z, мм</th>
+                            <th scope="col">Курс, °</th>
+                            <th scope="col">Скорость, мм/с</th>
+                            <th scope="col">Видимость</th>
+                            <th scope="col">Уверенность</th>
+                        </tr>
+                    </thead>
+                    <tbody id="telemetry-table-body">
+                        <tr><td colspan="9" class="no-data">Ожидание данных телеметрии…</td></tr>
+                    </tbody>
+                </table>
             </div>
         </section>
     </main>
-
-    <!-- Нижняя секция: Сводная таблица телеметрии техники -->
-    <section class="table-section">
-        <h3>Телеметрия отслеживаемой техники в реальном времени</h3>
-        <table class="telemetry-table">
-            <thead>
-                <tr>
-                    <th>Бортовой ID</th>
-                    <th>Наименование</th>
-                    <th>Тип техники</th>
-                    <th>Координата X (мм)</th>
-                    <th>Координата Y (мм)</th>
-                    <th>Высота Z (мм)</th>
-                    <th>Курс Yaw (°)</th>
-                    <th>Скорость (мм/с)</th>
-                    <th>Источник данных</th>
-                    <th>Достоверность</th>
-                </tr>
-            </thead>
-            <tbody id="telemetry-table-body">
-                <tr>
-                    <td colspan="10" class="no-data">Ожидание данных телеметрии...</td>
-                </tr>
-            </tbody>
-        </table>
-    </section>
 
     <script src="/static/js/app.js"></script>
 </body>

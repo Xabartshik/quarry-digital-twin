@@ -11,15 +11,12 @@ const wsStatusDot = document.getElementById("ws-status-dot");
 const wsStatusText = document.getElementById("ws-status-text");
 const activeVehiclesCountEl = document.getElementById("active-vehicles-count");
 const telemetryTableBody = document.getElementById("telemetry-table-body");
-const quarrySelect = document.getElementById("quarry-select");
-const quarryDimsEl = document.getElementById("quarry-dims");
 
 // Параметры текущего карьера (в мм)
-let quarryWidthMm = 2000.0;
-let quarryLengthMm = 3000.0;
-let quarryDepthMm = 500.0;
+const quarryWidthMm = 2000.0;
+const quarryLengthMm = 3000.0;
 
-let currentQuarryId = "lab_model_1";
+const currentQuarryId = "lab_model_1";
 let socket = null;
 
 // Хранилище истории траекторий для отрисовки шлейфа: vehicleId -> Array<{x, y}>
@@ -50,14 +47,14 @@ function initWebSocket(quarryId) {
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const wsUrl = `${protocol}//${window.location.host}/ws/telemetry/${quarryId}`;
 
-    wsStatusText.textContent = "Подключение...";
-    wsStatusDot.className = "status-dot disconnected";
+    wsStatusText.textContent = "Подключение…";
+    wsStatusDot.className = "status-dot";
 
     socket = new WebSocket(wsUrl);
 
     socket.onopen = () => {
         console.log(`[WS] Успешно подключено к карьеру: ${quarryId}`);
-        wsStatusText.textContent = "В сети (Онлайн)";
+        wsStatusText.textContent = "Телеметрия подключена";
         wsStatusDot.className = "status-dot connected";
     };
 
@@ -72,7 +69,7 @@ function initWebSocket(quarryId) {
 
     socket.onclose = () => {
         console.warn("[WS] Соединение разорвано. Повторное подключение через 2с...");
-        wsStatusText.textContent = "Отключено (Повтор...)";
+        wsStatusText.textContent = "Связь потеряна";
         wsStatusDot.className = "status-dot disconnected";
         setTimeout(() => initWebSocket(currentQuarryId), 2000);
     };
@@ -87,7 +84,7 @@ function initWebSocket(quarryId) {
  */
 function handleTelemetry(data) {
     const vehicles = data.vehicles || [];
-    activeVehiclesCountEl.textContent = `Техники на макете: ${vehicles.length}`;
+    activeVehiclesCountEl.textContent = vehicles.filter(v => v.is_visible !== false).length;
 
     // Обновляем историю перемещений
     vehicles.forEach(v => {
@@ -114,54 +111,63 @@ function drawQuarrySpace(vehicles) {
     const w = canvas.width;
     const h = canvas.height;
 
-    // Очистка холста
-    ctx.fillStyle = "#0c1222";
+    ctx.fillStyle = "#20251f";
     ctx.fillRect(0, 0, w, h);
 
-    // Масштабирование: из миллиметров макета в пиксели Canvas
-    const scaleX = w / quarryLengthMm;
-    const scaleY = h / quarryWidthMm;
+    const scale = Math.min((w - 110) / quarryLengthMm, (h - 90) / quarryWidthMm);
+    const plotWidth = quarryLengthMm * scale;
+    const plotHeight = quarryWidthMm * scale;
+    const left = (w - plotWidth) / 2;
+    const top = (h - plotHeight) / 2;
 
-    // 1. Отрисовка координатной сетки (шаг 500 мм)
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
+    ctx.save();
+    ctx.translate(left, top);
+    ctx.strokeStyle = "#3e483b";
+    ctx.fillStyle = "#b5bca9";
     ctx.lineWidth = 1;
+    ctx.font = "14px monospace";
 
     for (let x = 0; x <= quarryLengthMm; x += 500) {
-        const px = x * scaleX;
+        const px = x * scale;
         ctx.beginPath();
         ctx.moveTo(px, 0);
-        ctx.lineTo(px, h);
+        ctx.lineTo(px, plotHeight);
         ctx.stroke();
-
-        ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
-        ctx.font = "10px sans-serif";
-        ctx.fillText(`${x} мм`, px + 4, 15);
+        ctx.textAlign = "center";
+        ctx.fillText(x, px, plotHeight + 23);
     }
 
     for (let y = 0; y <= quarryWidthMm; y += 500) {
-        const py = y * scaleY;
+        const py = y * scale;
         ctx.beginPath();
         ctx.moveTo(0, py);
-        ctx.lineTo(w, py);
+        ctx.lineTo(plotWidth, py);
         ctx.stroke();
-
-        ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
-        ctx.font = "10px sans-serif";
-        ctx.fillText(`${y} мм`, 4, py - 4);
+        ctx.textAlign = "right";
+        ctx.fillText(y, -9, py + 4);
     }
 
-    // 2. Отрисовка контуров уступов карьера (эллипсы террас)
-    const cx = w / 2;
-    const cy = h / 2;
+    ctx.textAlign = "left";
+    ctx.fillText("Y, мм", -28, -15);
+    ctx.textAlign = "right";
+    ctx.fillText("X, мм", plotWidth, plotHeight + 42);
+    ctx.strokeStyle = "#64705e";
+    ctx.strokeRect(0, 0, plotWidth, plotHeight);
+
+    const cx = plotWidth / 2;
+    const cy = plotHeight / 2;
+    ctx.textAlign = "left";
     ctx.lineWidth = 1.5;
     for (let i = 4; i >= 1; i--) {
-        ctx.strokeStyle = `rgba(56, 189, 248, ${0.1 + i * 0.05})`;
         ctx.beginPath();
-        ctx.ellipse(cx, cy, (w * 0.11 * i), (h * 0.11 * i), 0, 0, 2 * Math.PI);
+        ctx.ellipse(cx, cy, plotWidth * 0.108 * i, plotHeight * 0.108 * i, 0, 0, 2 * Math.PI);
+        ctx.fillStyle = "rgba(201, 140, 101, .06)";
+        ctx.fill();
+        ctx.strokeStyle = "#9c6c51";
         ctx.stroke();
 
-        ctx.fillStyle = "rgba(56, 189, 248, 0.3)";
-        ctx.fillText(`Горизонт -${(5 - i) * 100}мм`, cx + (w * 0.11 * i) - 70, cy - 5);
+        ctx.fillStyle = "#dcbba5";
+        ctx.fillText(`−${(5 - i) * 100}`, cx + 7, cy - plotHeight * 0.108 * i + 17);
     }
 
     // 3. Отрисовка шлейфов траекторий
@@ -173,9 +179,9 @@ function drawQuarrySpace(vehicles) {
         ctx.lineWidth = 2;
         ctx.globalAlpha = 0.3;
         ctx.beginPath();
-        ctx.moveTo(points[0].x * scaleX, points[0].y * scaleY);
+        ctx.moveTo(points[0].x * scale, points[0].y * scale);
         for (let i = 1; i < points.length; i++) {
-            ctx.lineTo(points[i].x * scaleX, points[i].y * scaleY);
+            ctx.lineTo(points[i].x * scale, points[i].y * scale);
         }
         ctx.stroke();
         ctx.globalAlpha = 1.0;
@@ -183,8 +189,8 @@ function drawQuarrySpace(vehicles) {
 
     // 4. Отрисовка машинок
     vehicles.forEach(v => {
-        const px = v.position.x * scaleX;
-        const py = v.position.y * scaleY;
+        const px = v.position.x * scale;
+        const py = v.position.y * scale;
         const color = vehicleColors[v.id] || vehicleColors.default;
         const isVisible = v.is_visible !== false;
 
@@ -222,52 +228,78 @@ function drawQuarrySpace(vehicles) {
         ctx.lineWidth = 2.5;
         ctx.stroke();
 
-        // Подпись с координатами (X, Y, Z) и статусом видимости
-        ctx.fillStyle = isVisible ? "#ffffff" : "#94a3b8";
-        ctx.font = "bold 11px sans-serif";
-        const statusBadge = isVisible ? "" : " [В памяти]";
-        ctx.fillText(`${v.name}${statusBadge}`, px + 14, py - 4);
-
-        ctx.fillStyle = "var(--text-secondary)";
-        ctx.font = "10px sans-serif";
-        ctx.fillText(`X:${v.position.x.toFixed(0)} Y:${v.position.y.toFixed(0)} Z:${v.position.z.toFixed(0)} мм`, px + 14, py + 10);
+        ctx.font = "bold 15px sans-serif";
+        const label = v.id;
+        const labelWidth = ctx.measureText(label).width + 16;
+        const labelX = px + 33 + labelWidth <= plotWidth ? px + 31 : px - 25 - labelWidth;
+        const labelY = Math.max(0, Math.min(plotHeight - 22, py - 11));
+        ctx.fillStyle = "#171b17";
+        ctx.fillRect(labelX, labelY, labelWidth, 22);
+        ctx.fillStyle = "#f4f3e8";
+        ctx.fillText(label, labelX + 8, labelY + 16);
         ctx.restore();
     });
+    ctx.restore();
 }
 
 /**
  * Обновление таблицы с параметрами техники.
  */
+const vehicleTypes = {
+    dump_truck: "Самосвал",
+    excavator: "Экскаватор",
+    drill_rig: "Буровой станок",
+    bulldozer: "Бульдозер",
+    loader: "Погрузчик",
+    vehicle: "Автомобиль",
+    unknown: "Не определён"
+};
+
 function updateTable(vehicles) {
     if (vehicles.length === 0) {
-        telemetryTableBody.innerHTML = `<tr><td colspan="10" class="no-data">Техника не обнаружена на макете</td></tr>`;
+        telemetryTableBody.innerHTML = '<tr><td colspan="9" class="no-data">Техника не обнаружена на макете</td></tr>';
         return;
     }
 
-    telemetryTableBody.innerHTML = vehicles.map(v => {
-        const isVis = v.is_visible !== false;
-        const statusText = isVis ? "В поле зрения" : "В памяти (скрыт)";
-        const statusColor = isVis ? "var(--accent-green)" : "var(--text-secondary)";
+    const rows = document.createDocumentFragment();
+    for (const v of vehicles) {
+        const row = rows.appendChild(document.createElement("tr"));
+        const identity = row.insertCell();
+        const name = identity.appendChild(document.createElement("span"));
+        name.className = "vehicle-name";
+        name.textContent = v.name;
+        const id = identity.appendChild(document.createElement("span"));
+        id.className = "vehicle-id";
+        id.textContent = v.id;
 
-        return `
-        <tr style="${isVis ? '' : 'opacity: 0.65;'}">
-            <td><strong>${v.id}</strong></td>
-            <td>${v.name}</td>
-            <td><span class="badge badge-${v.vehicle_type.toLowerCase()}">${v.vehicle_type}</span></td>
-            <td>${v.position.x.toFixed(1)}</td>
-            <td>${v.position.y.toFixed(1)}</td>
-            <td>${v.position.z.toFixed(1)}</td>
-            <td>${v.rotation.yaw.toFixed(1)}°</td>
-            <td>${v.speed_mm_s.toFixed(1)}</td>
-            <td style="color:${statusColor}; font-weight:500;">${statusText}</td>
-            <td>${(v.confidence * 100).toFixed(0)}%</td>
-        </tr>
-    `;
-    }).join("");
+        row.insertCell().textContent = vehicleTypes[v.vehicle_type.toLowerCase()] ?? v.vehicle_type;
+        const numbers = [v.position.x, v.position.y, v.position.z, v.rotation.yaw, v.speed_mm_s];
+        for (const value of numbers) {
+            const cell = row.insertCell();
+            cell.className = "numeric";
+            cell.textContent = value.toFixed(1);
+        }
+
+        const visible = v.is_visible !== false;
+        const status = row.insertCell().appendChild(document.createElement("span"));
+        status.className = visible ? "visibility" : "visibility remembered";
+        status.textContent = visible ? "В поле зрения" : "Последняя позиция";
+        const confidence = row.insertCell();
+        confidence.className = "numeric";
+        confidence.textContent = `${(v.confidence * 100).toFixed(0)}%`;
+    }
+    telemetryTableBody.replaceChildren(rows);
 }
 
 const cameraSelect = document.getElementById("camera-select");
 const btnCustomCamera = document.getElementById("btn-custom-camera");
+const cameraFeedback = document.getElementById("camera-feedback");
+let selectedCamera = "";
+
+function showCameraFeedback(message) {
+    cameraFeedback.textContent = message;
+    cameraFeedback.hidden = !message;
+}
 
 /**
  * Загрузка доступных камер и источников с бэкенда.
@@ -275,7 +307,7 @@ const btnCustomCamera = document.getElementById("btn-custom-camera");
 async function loadAvailableCameras() {
     try {
         const res = await fetch("/api/cameras");
-        if (!res.ok) return;
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
 
         cameraSelect.innerHTML = "";
@@ -283,14 +315,14 @@ async function loadAvailableCameras() {
         // Опция симулятора DEMO
         const demoOpt = document.createElement("option");
         demoOpt.value = "demo";
-        demoOpt.textContent = "Виртуальный симулятор (DEMO)";
+        demoOpt.textContent = "Демонстрационный режим";
         if (data.is_demo_mode) demoOpt.selected = true;
         cameraSelect.appendChild(demoOpt);
 
         // Опция IP-камеры смартфона (по умолчанию)
         const ipCamOpt = document.createElement("option");
         ipCamOpt.value = "http://192.168.0.103:8080/video";
-        ipCamOpt.textContent = "📡 IP-камера смартфона (192.168.0.103:8080)";
+        ipCamOpt.textContent = "IP-камера смартфона";
         if (!data.is_demo_mode && data.current_source === "http://192.168.0.103:8080/video") {
             ipCamOpt.selected = true;
         }
@@ -299,7 +331,7 @@ async function loadAvailableCameras() {
         // Опция Android телефона через scrcpy по USB кабелю (без приложений)
         const scrcpyOpt = document.createElement("option");
         scrcpyOpt.value = "scrcpy";
-        scrcpyOpt.textContent = "📱 Камера Android смартфона (по USB через scrcpy)";
+        scrcpyOpt.textContent = "Камера Android по USB (scrcpy)";
         if (!data.is_demo_mode && data.current_source === "scrcpy") {
             scrcpyOpt.selected = true;
         }
@@ -319,64 +351,57 @@ async function loadAvailableCameras() {
         }
 
         // Если текущий источник - произвольный URL (RTSP или видеофайл)
-        if (!data.is_demo_mode && typeof data.current_source === "string") {
+        const source = String(data.current_source);
+        if (!data.is_demo_mode && !Array.from(cameraSelect.options).some(option => option.value === source)) {
             const customOpt = document.createElement("option");
             customOpt.value = data.current_source;
             customOpt.textContent = `Поток: ${data.current_source}`;
             customOpt.selected = true;
             cameraSelect.appendChild(customOpt);
         }
+        selectedCamera = cameraSelect.value;
     } catch (err) {
         console.error("Ошибка загрузки списка камер:", err);
+        showCameraFeedback("Не удалось загрузить список камер.");
     }
 }
 
-/**
- * Обработчик переключения камеры из выпадающего списка.
- */
-cameraSelect.addEventListener("change", async () => {
-    const val = cameraSelect.value;
-    const payload = (val === "demo") ? { demo_mode: true } : { source: val, demo_mode: false };
+async function switchCamera(value, refreshOptions = false) {
+    cameraSelect.disabled = true;
+    btnCustomCamera.disabled = true;
+    showCameraFeedback("Подключаем источник видео…");
 
     try {
-        await fetch("/api/cameras/select", {
+        const response = await fetch("/api/cameras/select", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
+            body: JSON.stringify(value === "demo" ? { demo_mode: true } : { source: value, demo_mode: false })
         });
-        console.log("Камера переключена на:", val);
-
-        // Перезапускаем MJPEG видеопоток в браузере, чтобы обновить картинку
-        const videoEl = document.getElementById("video-stream");
-        if (videoEl) {
-            videoEl.src = "/video_feed?t=" + new Date().getTime();
+        if (!response.ok || (await response.json()).status !== "success") {
+            throw new Error("Сервер отклонил переключение источника");
         }
+
+        showCameraFeedback("");
+        if (refreshOptions) await loadAvailableCameras();
+        else selectedCamera = value;
+        document.getElementById("video-stream").src = `/video_feed?t=${Date.now()}`;
     } catch (err) {
         console.error("Ошибка переключения камеры:", err);
+        cameraSelect.value = selectedCamera;
+        showCameraFeedback("Не удалось переключить источник видео.");
+    } finally {
+        cameraSelect.disabled = false;
+        btnCustomCamera.disabled = false;
     }
+}
+
+cameraSelect.addEventListener("change", () => switchCamera(cameraSelect.value));
+
+btnCustomCamera.addEventListener("click", () => {
+    const source = prompt("Введите RTSP- или HTTP-адрес потока либо индекс камеры:")?.trim();
+    if (source) switchCamera(source, true);
 });
 
-/**
- * Кнопка для ручного ввода RTSP / HTTP URL камеры (смартфон, дрон, IP-камера).
- */
-btnCustomCamera.addEventListener("click", async () => {
-    const url = prompt("Введите RTSP, HTTP URL потока или индекс камеры (например: 0, http://192.168.1.50:4747/video или rtsp://...):");
-    if (!url) return;
-
-    try {
-        await fetch("/api/cameras/select", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ source: url, demo_mode: false })
-        });
-        await loadAvailableCameras();
-    } catch (err) {
-        alert("Ошибка подключения к камере: " + err);
-    }
-});
-
-// Запуск при загрузке страницы
-document.addEventListener("DOMContentLoaded", () => {
-    initWebSocket(currentQuarryId);
-    loadAvailableCameras();
-});
+drawQuarrySpace([]);
+initWebSocket(currentQuarryId);
+loadAvailableCameras();
