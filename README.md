@@ -69,6 +69,10 @@ pip install -r requirements.txt
 python main.py
 ```
 
+Для просмотра панели без камеры запустите `python main.py --demo`.
+Этот режим доступен с того же компьютера и пишет телеметрию в отдельную базу `data/quarry_demo.db`.
+Карта каталогов и команды проверки собраны в [AGENTS.md](AGENTS.md).
+
 После запуска откройте в браузере:
 - **Панель мониторинга:** [http://localhost:8000](http://localhost:8000)
 - **Видеопоток с разметкой:** [http://localhost:8000/video_feed](http://localhost:8000/video_feed)
